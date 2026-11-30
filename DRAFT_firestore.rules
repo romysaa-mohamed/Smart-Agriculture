@@ -1,0 +1,568 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'romysaa.mohamed.qotb@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserRole() == 'admin'
+      );
+    }
+
+    function isEngineer() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserRole() == 'engineer';
+    }
+
+    function isAuthority() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserRole() == 'authority';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'region', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'region', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.role in ['farmer', 'engineer', 'authority', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCropCatalog(data) {
+      return data.keys().hasAll(['id', 'nameAr', 'nameEn', 'season', 'growthDays', 'waterNeedMm', 'optimalMoistureMin', 'optimalMoistureMax', 'guidelinesAr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nameAr', 'nameEn', 'season', 'growthDays', 'waterNeedMm', 'optimalMoistureMin', 'optimalMoistureMax', 'guidelinesAr', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.season in ['winter', 'summer', 'nili', 'perennial']
+        && data.growthDays is int && data.growthDays >= 10 && data.growthDays <= 3650
+        && data.waterNeedMm is number && data.waterNeedMm >= 0 && data.waterNeedMm <= 5000
+        && data.optimalMoistureMin is number && data.optimalMoistureMin >= 0 && data.optimalMoistureMin <= 100
+        && data.optimalMoistureMax is number && data.optimalMoistureMax >= data.optimalMoistureMin && data.optimalMoistureMax <= 100
+        && data.guidelinesAr is string && data.guidelinesAr.size() <= 1500
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarm(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'region', 'totalAreaFeddan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'region', 'totalAreaFeddan', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.totalAreaFeddan is number && data.totalAreaFeddan > 0 && data.totalAreaFeddan <= 100000
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlot(data) {
+      return data.keys().hasAll(['id', 'farmId', 'ownerId', 'name', 'region', 'areaFeddan', 'cropId', 'cropName', 'plantingDate', 'season', 'soilMoisture', 'equipmentOnline', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'farmId', 'ownerId', 'name', 'region', 'areaFeddan', 'cropId', 'cropName', 'plantingDate', 'season', 'soilMoisture', 'equipmentOnline', 'status', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.farmId)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.areaFeddan is number && data.areaFeddan > 0 && data.areaFeddan <= 50000
+        && data.cropId is string && data.cropId.size() >= 1 && data.cropId.size() <= 128
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.plantingDate is string && data.plantingDate.size() >= 4 && data.plantingDate.size() <= 30
+        && data.season in ['winter', 'summer', 'nili', 'perennial']
+        && data.soilMoisture is number && data.soilMoisture >= 0 && data.soilMoisture <= 100
+        && data.equipmentOnline is bool
+        && data.status in ['active', 'harvested']
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['id', 'plotId', 'ownerId', 'type', 'title', 'scheduledDate', 'status', 'isAutoTriggered', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'plotId', 'ownerId', 'type', 'title', 'notes', 'scheduledDate', 'status', 'isAutoTriggered', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.plotId)
+        && isValidId(data.ownerId)
+        && data.type in ['planting', 'irrigation', 'fertilization', 'inspection', 'harvest']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 600))
+        && data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 30
+        && data.status in ['pending', 'done', 'postponed']
+        && data.isAutoTriggered is bool
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['id', 'plotId', 'ownerId', 'category', 'itemName', 'quantity', 'unit', 'amountEgp', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'plotId', 'ownerId', 'category', 'itemName', 'quantity', 'unit', 'amountEgp', 'date', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.plotId)
+        && isValidId(data.ownerId)
+        && data.category in ['seeds', 'fertilizer', 'labor', 'irrigation', 'equipment', 'other']
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.amountEgp is number && data.amountEgp >= 0 && data.amountEgp <= 100000000
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 30
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagnosis(data) {
+      return data.keys().hasAll(['id', 'plotId', 'ownerId', 'region', 'cropName', 'qualityScore', 'diseaseName', 'severity', 'confidence', 'guidanceAr', 'referredToEngineer', 'engineerStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'plotId', 'ownerId', 'region', 'cropName', 'imageThumbDataUrl', 'qualityScore', 'diseaseName', 'severity', 'confidence', 'guidanceAr', 'referredToEngineer', 'engineerStatus', 'engineerNotes', 'reviewedBy', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.plotId)
+        && isValidId(data.ownerId)
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && (!('imageThumbDataUrl' in data) || (data.imageThumbDataUrl is string && data.imageThumbDataUrl.size() <= 250000))
+        && data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100
+        && data.diseaseName is string && data.diseaseName.size() >= 1 && data.diseaseName.size() <= 120
+        && data.severity in ['none', 'low', 'medium', 'high', 'critical']
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 100
+        && data.guidanceAr is string && data.guidanceAr.size() <= 2000
+        && data.referredToEngineer is bool
+        && data.engineerStatus in ['none', 'pending', 'more_info', 'confirmed', 'corrected']
+        && (!('engineerNotes' in data) || (data.engineerNotes is string && data.engineerNotes.size() <= 1500))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128))
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConsultation(data) {
+      return data.keys().hasAll(['id', 'plotId', 'ownerId', 'region', 'cropName', 'priority', 'status', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'diagnosisId', 'plotId', 'ownerId', 'region', 'cropName', 'priority', 'status', 'description', 'aiSummary', 'engineerRecommendation', 'requestedInfoNote', 'followUpImageDataUrl', 'assignedEngineerId', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && (!('diagnosisId' in data) || (data.diagnosisId is string && data.diagnosisId.size() <= 128))
+        && isValidId(data.plotId)
+        && isValidId(data.ownerId)
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.priority in ['critical', 'high', 'medium', 'low']
+        && data.status in ['open', 'awaiting_farmer', 'answered', 'closed']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1500
+        && (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 1000))
+        && (!('engineerRecommendation' in data) || (data.engineerRecommendation is string && data.engineerRecommendation.size() <= 1500))
+        && (!('requestedInfoNote' in data) || (data.requestedInfoNote is string && data.requestedInfoNote.size() <= 800))
+        && (!('followUpImageDataUrl' in data) || (data.followUpImageDataUrl is string && data.followUpImageDataUrl.size() <= 250000))
+        && (!('assignedEngineerId' in data) || (data.assignedEngineerId is string && data.assignedEngineerId.size() <= 128))
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOutbreakAlert(data) {
+      return data.keys().hasAll(['id', 'region', 'cropName', 'diseaseName', 'caseCount', 'severity', 'status', 'evidenceSummary', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'region', 'cropName', 'diseaseName', 'caseCount', 'severity', 'status', 'evidenceSummary', 'engineerNotes', 'authorityGuidance', 'createdBy', 'reviewedByEngineer', 'approvedByAuthority', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.diseaseName is string && data.diseaseName.size() >= 1 && data.diseaseName.size() <= 120
+        && data.caseCount is int && data.caseCount >= 1 && data.caseCount <= 100000
+        && data.severity in ['medium', 'high', 'critical']
+        && data.status in ['draft', 'engineer_confirmed', 'rejected', 'revision_requested', 'approved']
+        && data.evidenceSummary is string && data.evidenceSummary.size() >= 1 && data.evidenceSummary.size() <= 1500
+        && (!('engineerNotes' in data) || (data.engineerNotes is string && data.engineerNotes.size() <= 1200))
+        && (!('authorityGuidance' in data) || (data.authorityGuidance is string && data.authorityGuidance.size() <= 1500))
+        && isValidId(data.createdBy)
+        && (!('reviewedByEngineer' in data) || (data.reviewedByEngineer is string && data.reviewedByEngineer.size() <= 128))
+        && (!('approvedByAuthority' in data) || (data.approvedByAuthority is string && data.approvedByAuthority.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHarvest(data) {
+      return data.keys().hasAll(['id', 'plotId', 'ownerId', 'cropName', 'predictedYieldKg', 'actualYieldKg', 'lossKg', 'totalCostEgp', 'costPerKg', 'harvestDate', 'isPartial', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'plotId', 'ownerId', 'cropName', 'predictedYieldKg', 'actualYieldKg', 'lossKg', 'lossCause', 'totalCostEgp', 'costPerKg', 'harvestDate', 'isPartial', 'clientMutationId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.plotId)
+        && isValidId(data.ownerId)
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.predictedYieldKg is number && data.predictedYieldKg >= 0 && data.predictedYieldKg <= 10000000
+        && data.actualYieldKg is number && data.actualYieldKg >= 0 && data.actualYieldKg <= 10000000
+        && data.lossKg is number && data.lossKg >= 0 && data.lossKg <= 10000000
+        && (!('lossCause' in data) || (data.lossCause is string && data.lossCause.size() <= 400))
+        && data.totalCostEgp is number && data.totalCostEgp >= 0 && data.totalCostEgp <= 100000000
+        && data.costPerKg is number && data.costPerKg >= 0 && data.costPerKg <= 1000000
+        && data.harvestDate is string && data.harvestDate.size() >= 4 && data.harvestDate.size() <= 30
+        && data.isPartial is bool
+        && (!('clientMutationId' in data) || (data.clientMutationId is string && data.clientMutationId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'targetUserId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'targetUserId', 'targetRegion', 'type', 'title', 'message', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && data.targetUserId is string && data.targetUserId.size() >= 1 && data.targetUserId.size() <= 128
+        && (!('targetRegion' in data) || (data.targetRegion is string && data.targetRegion.size() <= 80))
+        && data.type in ['irrigation', 'consultation', 'outbreak', 'harvest']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'actorRole', 'action', 'targetCollection', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorId', 'actorRole', 'action', 'targetCollection', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorId)
+        && data.actorRole in ['farmer', 'engineer', 'authority', 'admin']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.targetCollection is string && data.targetCollection.size() >= 1 && data.targetCollection.size() <= 80
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && (incoming().role == 'farmer' || isBootstrappedAdmin()))
+          || isAdmin()
+        );
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'region', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'region', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /cropsCatalog/{cropId} {
+      allow get: if isValidId(cropId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(cropId)
+        && isAdmin()
+        && isValidCropCatalog(incoming())
+        && incoming().id == cropId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(cropId)
+        && isAdmin()
+        && isValidCropCatalog(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nameAr', 'nameEn', 'season', 'growthDays', 'waterNeedMm', 'optimalMoistureMin', 'optimalMoistureMax', 'guidelinesAr', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(cropId) && isAdmin();
+    }
+
+    match /farms/{farmId} {
+      allow get: if isValidId(farmId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(farmId)
+        && isVerifiedUser()
+        && isValidFarm(incoming())
+        && incoming().id == farmId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(farmId)
+        && isVerifiedUser()
+        && isValidFarm(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'totalAreaFeddan', 'clientMutationId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(farmId) && isVerifiedUser() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /plots/{plotId} {
+      allow get: if isValidId(plotId) && isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAdmin());
+      allow create: if isValidId(plotId)
+        && isVerifiedUser()
+        && isValidPlot(incoming())
+        && incoming().id == plotId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/farms/$(incoming().farmId))
+        && get(/databases/$(database)/documents/farms/$(incoming().farmId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(plotId)
+        && isVerifiedUser()
+        && isValidPlot(incoming())
+        && incoming().id == existing().id
+        && incoming().farmId == existing().farmId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'areaFeddan', 'cropId', 'cropName', 'plantingDate', 'season', 'soilMoisture', 'equipmentOnline', 'status', 'clientMutationId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(plotId) && isVerifiedUser() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(activityId)
+        && isVerifiedUser()
+        && isValidActivity(incoming())
+        && incoming().id == activityId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plots/$(incoming().plotId))
+        && get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(activityId)
+        && isVerifiedUser()
+        && isValidActivity(incoming())
+        && incoming().id == existing().id
+        && incoming().plotId == existing().plotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'scheduledDate', 'status', 'isAutoTriggered', 'clientMutationId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(activityId) && isVerifiedUser() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(expenseId)
+        && isVerifiedUser()
+        && isValidExpense(incoming())
+        && incoming().id == expenseId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plots/$(incoming().plotId))
+        && get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(expenseId)
+        && isVerifiedUser()
+        && isValidExpense(incoming())
+        && incoming().id == existing().id
+        && incoming().plotId == existing().plotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'itemName', 'quantity', 'unit', 'amountEgp', 'date', 'clientMutationId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(expenseId) && isVerifiedUser() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /diagnoses/{diagnosisId} {
+      allow get: if isValidId(diagnosisId) && isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAuthority() || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAuthority() || isAdmin());
+      allow create: if isValidId(diagnosisId)
+        && isVerifiedUser()
+        && isValidDiagnosis(incoming())
+        && incoming().id == diagnosisId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plots/$(incoming().plotId))
+        && get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(diagnosisId)
+        && isVerifiedUser()
+        && isValidDiagnosis(incoming())
+        && incoming().id == existing().id
+        && incoming().plotId == existing().plotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['imageThumbDataUrl', 'referredToEngineer', 'engineerStatus', 'clientMutationId', 'updatedAt']))
+          || (isEngineer() && incoming().diff(existing()).affectedKeys().hasOnly(['diseaseName', 'severity', 'guidanceAr', 'engineerStatus', 'engineerNotes', 'reviewedBy', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(diagnosisId) && isAdmin();
+    }
+
+    match /consultations/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isEngineer() || isAdmin());
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidConsultation(incoming())
+        && incoming().id == ticketId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plots/$(incoming().plotId))
+        && get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidConsultation(incoming())
+        && incoming().id == existing().id
+        && incoming().plotId == existing().plotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().status == 'open' && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'followUpImageDataUrl', 'status', 'clientMutationId', 'updatedAt']))
+          || (isEngineer() && existing().status != 'closed' && incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'status', 'engineerRecommendation', 'requestedInfoNote', 'assignedEngineerId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    match /outbreakAlerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && (existing().status == 'approved' || isEngineer() || isAuthority() || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'approved' || isEngineer() || isAuthority() || isAdmin());
+      allow create: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidOutbreakAlert(incoming())
+        && incoming().id == alertId
+        && incoming().createdBy == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isVerifiedUser()
+        && isValidOutbreakAlert(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isEngineer() && existing().status in ['draft', 'revision_requested'] && incoming().status in ['engineer_confirmed', 'rejected'] && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'status', 'evidenceSummary', 'engineerNotes', 'reviewedByEngineer', 'updatedAt']))
+          || (isAuthority() && existing().status == 'engineer_confirmed' && incoming().status in ['approved', 'revision_requested'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'authorityGuidance', 'approvedByAuthority', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    match /harvests/{harvestId} {
+      allow get: if isValidId(harvestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(harvestId)
+        && isVerifiedUser()
+        && isValidHarvest(incoming())
+        && incoming().id == harvestId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plots/$(incoming().plotId))
+        && get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(harvestId)
+        && isVerifiedUser()
+        && isValidHarvest(incoming())
+        && incoming().id == existing().id
+        && incoming().plotId == existing().plotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['actualYieldKg', 'lossKg', 'lossCause', 'totalCostEgp', 'costPerKg', 'harvestDate', 'isPartial', 'clientMutationId', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(harvestId) && isVerifiedUser() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().targetUserId == request.auth.uid || existing().targetUserId == 'ALL' || isAdmin());
+      allow list: if isSignedIn() && (existing().targetUserId == request.auth.uid || existing().targetUserId == 'ALL' || isAdmin());
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time
+        && (incoming().targetUserId == request.auth.uid || isEngineer() || isAuthority() || isAdmin());
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().targetUserId == existing().targetUserId
+        && incoming().createdAt == existing().createdAt
+        && isOwner(existing().targetUserId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (isOwner(existing().targetUserId) || isAdmin());
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidActivityLog(incoming())
+        && incoming().id == logId
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

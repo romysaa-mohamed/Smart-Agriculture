@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered Ghars platform user with role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["farmer", "engineer", "authority", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "region", "role", "createdAt", "updatedAt"]
+    },
+    "CropCatalogItem": {
+      "title": "CropCatalogItem",
+      "description": "Administrator-managed crop metadata and agricultural guidelines.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "season": { "type": "string", "enum": ["winter", "summer", "nili", "perennial"] },
+        "growthDays": { "type": "integer" },
+        "waterNeedMm": { "type": "number" },
+        "optimalMoistureMin": { "type": "number" },
+        "optimalMoistureMax": { "type": "number" },
+        "guidelinesAr": { "type": "string", "maxLength": 1500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "season", "growthDays", "waterNeedMm", "optimalMoistureMin", "optimalMoistureMax", "guidelinesAr", "createdAt", "updatedAt"]
+    },
+    "Farm": {
+      "title": "Farm",
+      "description": "A farm belonging to a farmer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "totalAreaFeddan": { "type": "number" },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "region", "totalAreaFeddan", "createdAt", "updatedAt"]
+    },
+    "Plot": {
+      "title": "Plot",
+      "description": "Agricultural plot within a farm with planted crop and simulated soil moisture.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "areaFeddan": { "type": "number" },
+        "cropId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "plantingDate": { "type": "string", "maxLength": 30 },
+        "season": { "type": "string", "enum": ["winter", "summer", "nili", "perennial"] },
+        "soilMoisture": { "type": "number" },
+        "equipmentOnline": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "harvested"] },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "farmId", "ownerId", "name", "region", "areaFeddan", "cropId", "cropName", "plantingDate", "season", "soilMoisture", "equipmentOnline", "status", "createdAt", "updatedAt"]
+    },
+    "FarmActivity": {
+      "title": "FarmActivity",
+      "description": "Calendar task or completed activity (irrigation, fertilization, inspection, planting, harvest).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["planting", "irrigation", "fertilization", "inspection", "harvest"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "scheduledDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["pending", "done", "postponed"] },
+        "isAutoTriggered": { "type": "boolean" },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plotId", "ownerId", "type", "title", "scheduledDate", "status", "isAutoTriggered", "createdAt", "updatedAt"]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Farm expense and input inventory record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["seeds", "fertilizer", "labor", "irrigation", "equipment", "other"] },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "amountEgp": { "type": "number" },
+        "date": { "type": "string", "maxLength": 30 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plotId", "ownerId", "category", "itemName", "quantity", "unit", "amountEgp", "date", "createdAt", "updatedAt"]
+    },
+    "DiseaseDiagnosis": {
+      "title": "DiseaseDiagnosis",
+      "description": "Anonymized crop disease diagnosis result with no farmer PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "imageThumbDataUrl": { "type": "string", "maxLength": 250000 },
+        "qualityScore": { "type": "number" },
+        "diseaseName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["none", "low", "medium", "high", "critical"] },
+        "confidence": { "type": "number" },
+        "guidanceAr": { "type": "string", "maxLength": 2000 },
+        "referredToEngineer": { "type": "boolean" },
+        "engineerStatus": { "type": "string", "enum": ["none", "pending", "more_info", "confirmed", "corrected"] },
+        "engineerNotes": { "type": "string", "maxLength": 1500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plotId", "ownerId", "region", "cropName", "qualityScore", "diseaseName", "severity", "confidence", "guidanceAr", "referredToEngineer", "engineerStatus", "createdAt", "updatedAt"]
+    },
+    "ConsultationTicket": {
+      "title": "ConsultationTicket",
+      "description": "Expert consultation ticket between farmer and agricultural engineer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "diagnosisId": { "type": "string", "maxLength": 128 },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["open", "awaiting_farmer", "answered", "closed"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "aiSummary": { "type": "string", "maxLength": 1000 },
+        "engineerRecommendation": { "type": "string", "maxLength": 1500 },
+        "requestedInfoNote": { "type": "string", "maxLength": 800 },
+        "followUpImageDataUrl": { "type": "string", "maxLength": 250000 },
+        "assignedEngineerId": { "type": "string", "maxLength": 128 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plotId", "ownerId", "region", "cropName", "priority", "status", "description", "createdAt", "updatedAt"]
+    },
+    "OutbreakAlert": {
+      "title": "OutbreakAlert",
+      "description": "Regional crop disease outbreak early warning alert workflow.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "diseaseName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "caseCount": { "type": "integer" },
+        "severity": { "type": "string", "enum": ["medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["draft", "engineer_confirmed", "rejected", "revision_requested", "approved"] },
+        "evidenceSummary": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "engineerNotes": { "type": "string", "maxLength": 1200 },
+        "authorityGuidance": { "type": "string", "maxLength": 1500 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewedByEngineer": { "type": "string", "maxLength": 128 },
+        "approvedByAuthority": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "region", "cropName", "diseaseName", "caseCount", "severity", "status", "evidenceSummary", "createdBy", "createdAt", "updatedAt"]
+    },
+    "HarvestRecord": {
+      "title": "HarvestRecord",
+      "description": "Harvest yield, loss causes, and season cost summary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "predictedYieldKg": { "type": "number" },
+        "actualYieldKg": { "type": "number" },
+        "lossKg": { "type": "number" },
+        "lossCause": { "type": "string", "maxLength": 400 },
+        "totalCostEgp": { "type": "number" },
+        "costPerKg": { "type": "number" },
+        "harvestDate": { "type": "string", "maxLength": 30 },
+        "isPartial": { "type": "boolean" },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "plotId", "ownerId", "cropName", "predictedYieldKg", "actualYieldKg", "lossKg", "totalCostEgp", "costPerKg", "harvestDate", "isPartial", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetRegion": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["irrigation", "consultation", "outbreak", "harvest"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetUserId", "type", "title", "message", "read", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "System activity audit log for System Administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["farmer", "engineer", "authority", "admin"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetCollection": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "actorRole", "action", "targetCollection", "createdAt"]
+    },
+    "RoleInvite": {
+      "title": "RoleInvite",
+      "description": "Pre-approved engineer, authority, or admin role invitation created by System Administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["farmer", "engineer", "authority", "admin"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "displayName", "region", "role", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles with strict PII protection and role field."
+    },
+    "/roleInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoleInvite" },
+      "description": "Administrator-managed pre-approved role assignments by email."
+    },
+    "/cropsCatalog/{cropId}": {
+      "schema": { "$ref": "#/entities/CropCatalogItem" },
+      "description": "Shared crop catalog maintained by administrators."
+    },
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Farms owned by farmers."
+    },
+    "/plots/{plotId}": {
+      "schema": { "$ref": "#/entities/Plot" },
+      "description": "Agricultural plots linked to farms and owners."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/FarmActivity" },
+      "description": "Crop calendar and farming activities per plot."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseRecord" },
+      "description": "Expenses and input inventory per plot."
+    },
+    "/diagnoses/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/DiseaseDiagnosis" },
+      "description": "Anonymized crop disease diagnoses (no farmer PII)."
+    },
+    "/consultations/{ticketId}": {
+      "schema": { "$ref": "#/entities/ConsultationTicket" },
+      "description": "Expert consultation tickets between farmers and agricultural engineers."
+    },
+    "/outbreakAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/OutbreakAlert" },
+      "description": "Early warning outbreak alerts reviewed by engineers and approved by authorities."
+    },
+    "/harvests/{harvestId}": {
+      "schema": { "$ref": "#/entities/HarvestRecord" },
+      "description": "Harvest yield, loss causes, and cost-per-kg records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User and regional notifications."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "System activity logs restricted to administrators."
+    }
+  }
+}

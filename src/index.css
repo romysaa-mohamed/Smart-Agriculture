@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-display: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+    --font-sans: 'IBM Plex Sans Arabic', 'Cairo', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --ghars-bg: #090F0C;
+    --ghars-surface: #111A15;
+    --ghars-inset: #16221C;
+    --ghars-border: #1F3027;
+    --ghars-emerald: #1B7F52;
+    --ghars-gold: #E09F3E;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #090F0C;
+    color: #F2F5F3;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Safe area support for iOS notch / home indicator */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
